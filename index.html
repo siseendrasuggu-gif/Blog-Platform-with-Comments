@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>A.G.R.A. // 2D Anti-Gravity Physics Sandbox</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sci-Fi Header -->
+        <header class="app-header">
+            <div class="header-title-block">
+                <h1>A.G.R.A. <span>v2.4-BETA</span></h1>
+            </div>
+            <div class="header-status">
+                <div class="status-item">
+                    <span class="status-label">SYS_STATUS:</span>
+                    <span class="status-value active" id="sys-status">ONLINE</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">ACTIVE_FIELDS:</span>
+                    <span class="status-value" id="active-fields-count">1</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">MATTER_ENTITIES:</span>
+                    <span class="status-value" id="matter-count">0</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Dashboard Layout -->
+        <main class="dashboard-grid">
+            
+            <!-- Controls Sidebar (Left) -->
+            <section class="control-sidebar">
+                <div class="panel-title">
+                    <span>Control Deck</span>
+                    <i>GEN-V ACCELERATOR</i>
+                </div>
+
+                <!-- Simulation Presets -->
+                <div class="control-group">
+                    <label class="control-label">Simulation Presets</label>
+                    <div class="preset-button-grid">
+                        <button class="btn btn-preset" onclick="loadPreset('standard')">Earth Normal</button>
+                        <button class="btn btn-preset" onclick="loadPreset('zerog')">Zero-G Drift</button>
+                        <button class="btn btn-preset" onclick="loadPreset('antigrav')">Anti-Grav Lift</button>
+                        <button class="btn btn-preset" onclick="loadPreset('orbit')">Field Capture</button>
+                    </div>
+                </div>
+
+                <!-- Environmental Gravity Slider -->
+                <div class="control-group">
+                    <div class="control-label">
+                        <span>Env. Gravity (g)</span>
+                        <span class="value-readout" id="gravity-value">9.8 m/s²</span>
+                    </div>
+                    <input type="range" id="gravity-slider" min="-20" max="20" step="0.1" value="9.8">
+                </div>
+
+                <!-- Localized Anti-Gravity Field Power Slider -->
+                <div class="control-group">
+                    <div class="control-label">
+                        <span>Localized Field Power</span>
+                        <span class="value-readout" id="field-power-value">100%</span>
+                    </div>
+                    <input type="range" id="field-power-slider" class="field-slider" min="0" max="200" step="1" value="100">
+                </div>
+
+                <!-- Matter Density Selection -->
+                <div class="control-group">
+                    <label class="control-label">Matter Density (ρ)</label>
+                    <select id="density-select">
+                        <option value="low">Low (Gas/Helium Equivalent)</option>
+                        <option value="standard" selected>Standard (Carbon/Silicon Equivalent)</option>
+                        <option value="heavy">Heavy (Lead/Fermion Equivalent)</option>
+                    </select>
+                </div>
+
+                <!-- Entity Generator / Spawner -->
+                <div class="control-group">
+                    <label class="control-label">Generate Entity</label>
+                    <div class="button-grid">
+                        <button class="btn" onclick="spawnShape('circle')">Sphere</button>
+                        <button class="btn" onclick="spawnShape('box')">Cube</button>
+                        <button class="btn" onclick="spawnShape('triangle')">Triangle</button>
+                        <button class="btn" onclick="spawnShape('hexagon')">Hexagon</button>
+                    </div>
+                </div>
+
+                <!-- Mass override & Lift -->
+                <div class="control-group">
+                    <div class="control-label">
+                        <span>Propulsion Lift (Up Force)</span>
+                        <span class="value-readout" id="lift-value">0.0 N</span>
+                    </div>
+                    <input type="range" id="lift-slider" min="0" max="100" step="1" value="0">
+                </div>
+
+                <!-- Utility Actions -->
+                <div class="control-group" style="margin-top: auto;">
+                    <div class="button-grid">
+                        <button class="btn btn-primary" id="btn-pause">Pause</button>
+                        <button class="btn btn-clear" onclick="clearSimulation()">Clear All</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Interactive Simulation Chamber (Center) -->
+            <section class="simulation-viewport">
+                <div class="canvas-wrapper">
+                    <div class="canvas-overlay-hud">
+                        <div>CHAMBER: SEALED</div>
+                        <div>ATMOSPHERE: VACUUM</div>
+                        <div id="field-dampening-hud">FIELD IMPACT: 100% DAMPENED</div>
+                    </div>
+                    <canvas id="physics-canvas"></canvas>
+                    <div class="canvas-controls-guide">
+                        <span><b>LEFT CLICK + DRAG</b>: Throw Object / Spawn (empty space)</span>
+                        <span><b>RIGHT CLICK / DRAG BUBBLE</b>: Relocate Anti-Gravity Field</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Telemetry Dashboard (Right) -->
+            <section class="telemetry-panel">
+                <div class="panel-title">
+                    <span>Telemetry Feed</span>
+                    <i>REAL-TIME MONITOR</i>
+                </div>
+
+                <!-- Active Entity Specs -->
+                <div class="control-group">
+                    <label class="control-label">Selected Entity</label>
+                    <div id="selected-object-container">
+                        <div class="selected-object-card">
+                            <div class="object-avatar">Ø</div>
+                            <div class="object-desc">
+                                <span class="object-type">No Entity Selected</span>
+                                <span class="object-mass">Click an object to inspect</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Real-time readouts -->
+                <div class="telemetry-grid">
+                    <div class="telemetry-row">
+                        <span class="telemetry-row-label">Net Accel (a)</span>
+                        <span class="telemetry-row-value magenta" id="telemetry-accel">0.00 m/s²</span>
+                    </div>
+                    <div class="telemetry-row">
+                        <span class="telemetry-row-label">Net Force (F)</span>
+                        <span class="telemetry-row-value green" id="telemetry-force">0.00 N</span>
+                    </div>
+                    <div class="telemetry-row">
+                        <span class="telemetry-row-label">Velocity (v)</span>
+                        <span class="telemetry-row-value" id="telemetry-velocity">0.00 m/s</span>
+                    </div>
+                    <div class="telemetry-row">
+                        <span class="telemetry-row-label">Mass (m)</span>
+                        <span class="telemetry-row-value purple" id="telemetry-mass">0.00 kg</span>
+                    </div>
+                </div>
+
+                <!-- Real-time Plotting -->
+                <div class="control-group">
+                    <label class="control-label">Force / Accel Telemetry Curve</label>
+                    <div class="telemetry-chart-container">
+                        <canvas id="telemetry-chart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Physics Settings & Toggles -->
+                <div class="control-group">
+                    <label class="control-label">Display & Diagnostics</label>
+                    <div class="toggle-row">
+                        <span>Show Vector Overlay</span>
+                        <label class="switch">
+                            <input type="checkbox" id="toggle-vectors" checked>
+                            <span class="slider-toggle"></span>
+                        </label>
+                    </div>
+                    <div class="toggle-row" style="margin-top: 10px;">
+                        <span>Show Vector Grid</span>
+                        <label class="switch">
+                            <input type="checkbox" id="toggle-grid" checked>
+                            <span class="slider-toggle"></span>
+                        </label>
+                    </div>
+                    <div class="toggle-row" style="margin-top: 10px;">
+                        <span>Acoustic Collisions</span>
+                        <label class="switch">
+                            <input type="checkbox" id="toggle-audio" checked>
+                            <span class="slider-toggle"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Vector Legend -->
+                <div class="control-group">
+                    <label class="control-label">Vector Color Guide</label>
+                    <div class="vector-key">
+                        <div class="key-item">
+                            <div class="key-color gravity"></div>
+                            <span>Gravity</span>
+                        </div>
+                        <div class="key-item">
+                            <div class="key-color antigrav"></div>
+                            <span>Anti-Grav</span>
+                        </div>
+                        <div class="key-item">
+                            <div class="key-color velocity"></div>
+                            <span>Velocity</span>
+                        </div>
+                        <div class="key-item">
+                            <div class="key-color propulsion"></div>
+                            <span>Propulsion</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- Script Entrypoint -->
+    <script src="physics.js"></script>
+</body>
+</html>
